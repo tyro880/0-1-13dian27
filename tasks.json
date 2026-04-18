@@ -1,0 +1,20 @@
+{
+  "next_id": 6,
+  "root_tasks": [
+    {
+      "id": 4,
+      "title": "新任务",
+      "description": "",
+      "quadrant": 4,
+      "category": "工作",
+      "tags": [],
+      "due_date": "2026-04-29T00:00:00",
+      "is_completed": true,
+      "created_at": "2026-04-18T14:30:52.328107",
+      "completed_at": "2026-04-18T14:31:02.744145",
+      "parent_id": null,
+      "order": 3,
+      "time_records": []
+    }
+  ]
+}
