@@ -8,6 +8,70 @@ from data_manager import DataManager
 from copy import deepcopy
 
 
+COLOR_BG_MAIN = "#1e1e1e"
+COLOR_BG_PANEL = "#252526"
+COLOR_BG_INPUT = "#3c3c3c"
+COLOR_BG_HOVER = "#2a2d2e"
+COLOR_BG_SELECTED = "#094771"
+COLOR_BORDER = "#555555"
+COLOR_TEXT_PRIMARY = "#cccccc"
+COLOR_TEXT_SECONDARY = "#858585"
+COLOR_BLUE_PRIMARY = "#0e639c"
+COLOR_BLUE_HOVER = "#1177bb"
+COLOR_RED_PRIMARY = "#c75450"
+COLOR_RED_HOVER = "#d16965"
+COLOR_YELLOW = "#cca700"
+COLOR_GRAY = "#6e6e6e"
+
+
+class ModernButton(tk.Frame):
+    def __init__(self, master, text: str = "", command: Optional[Callable] = None, 
+                 bg_color: str = COLOR_BLUE_PRIMARY, 
+                 hover_color: str = COLOR_BLUE_HOVER,
+                 text_color: str = "#ffffff",
+                 **kwargs):
+        super().__init__(master, **kwargs)
+        
+        self.command = command
+        self.bg_color = bg_color
+        self.hover_color = hover_color
+        self.text_color = text_color
+        self._is_hovered = False
+        
+        self.configure(bg=bg_color, cursor="hand2")
+        
+        self.label = tk.Label(
+            self,
+            text=text,
+            bg=bg_color,
+            fg=text_color,
+            font=("Segoe UI", 9),
+            cursor="hand2"
+        )
+        self.label.pack(padx=12, pady=6)
+        
+        self.bind("<Enter>", self._on_enter)
+        self.bind("<Leave>", self._on_leave)
+        self.bind("<Button-1>", self._on_click)
+        self.label.bind("<Enter>", self._on_enter)
+        self.label.bind("<Leave>", self._on_leave)
+        self.label.bind("<Button-1>", self._on_click)
+    
+    def _on_enter(self, event):
+        self._is_hovered = True
+        self.configure(bg=self.hover_color)
+        self.label.configure(bg=self.hover_color)
+    
+    def _on_leave(self, event):
+        self._is_hovered = False
+        self.configure(bg=self.bg_color)
+        self.label.configure(bg=self.bg_color)
+    
+    def _on_click(self, event):
+        if self.command:
+            self.command()
+
+
 class CalendarPopup(tk.Toplevel):
     def __init__(self, master, callback: Callable, initial_date: Optional[datetime] = None, **kwargs):
         super().__init__(master, **kwargs)
@@ -23,23 +87,26 @@ class CalendarPopup(tk.Toplevel):
     def _setup_window(self):
         self.title("选择日期")
         self.resizable(False, False)
-        self.configure(bg="#2A2A4A")
+        self.configure(bg=COLOR_BG_PANEL)
         self.transient(self.master)
         self.grab_set()
         
         self.geometry(f"+{self.master.winfo_rootx()}+{self.master.winfo_rooty() + self.master.winfo_height()}")
+        
+        self.overrideredirect(False)
+        self.attributes("-topmost", True)
     
     def _create_calendar(self):
-        self.header_frame = tk.Frame(self, bg="#2A2A4A")
-        self.header_frame.pack(fill="x", padx=5, pady=5)
+        self.header_frame = tk.Frame(self, bg=COLOR_BG_PANEL)
+        self.header_frame.pack(fill="x", padx=10, pady=10)
         
         self.prev_btn = tk.Button(
             self.header_frame,
-            text="<",
+            text="◀",
             command=self._prev_month,
-            bg="#3A5FCD",
-            fg="#FFFFFF",
-            font=("Segoe UI", 9, "bold"),
+            bg=COLOR_BG_INPUT,
+            fg=COLOR_TEXT_PRIMARY,
+            font=("Segoe UI", 10),
             relief="flat",
             padx=10,
             cursor="hand2"
@@ -49,51 +116,52 @@ class CalendarPopup(tk.Toplevel):
         self.month_year_label = tk.Label(
             self.header_frame,
             text="",
-            bg="#2A2A4A",
-            fg="#FFFFFF",
-            font=("Segoe UI", 10, "bold")
+            bg=COLOR_BG_PANEL,
+            fg=COLOR_TEXT_PRIMARY,
+            font=("Segoe UI", 11, "bold")
         )
-        self.month_year_label.pack(side="left", expand=True)
+        self.month_year_label.pack(side="left", expand=True, padx=20)
         
         self.next_btn = tk.Button(
             self.header_frame,
-            text=">",
+            text="▶",
             command=self._next_month,
-            bg="#3A5FCD",
-            fg="#FFFFFF",
-            font=("Segoe UI", 9, "bold"),
+            bg=COLOR_BG_INPUT,
+            fg=COLOR_TEXT_PRIMARY,
+            font=("Segoe UI", 10),
             relief="flat",
             padx=10,
             cursor="hand2"
         )
         self.next_btn.pack(side="right")
         
-        self.days_frame = tk.Frame(self, bg="#2A2A4A")
-        self.days_frame.pack(fill="both", expand=True, padx=5, pady=5)
+        self.days_frame = tk.Frame(self, bg=COLOR_BG_PANEL)
+        self.days_frame.pack(fill="both", expand=True, padx=10, pady=(0, 10))
         
         days = ["日", "一", "二", "三", "四", "五", "六"]
         for i, day in enumerate(days):
             label = tk.Label(
                 self.days_frame,
                 text=day,
-                bg="#3A3A5A",
-                fg="#FFFFFF",
+                bg=COLOR_BG_PANEL,
+                fg=COLOR_TEXT_SECONDARY,
                 font=("Segoe UI", 9),
-                width=4
+                width=4,
+                pady=5
             )
-            label.grid(row=0, column=i, padx=1, pady=1)
+            label.grid(row=0, column=i, padx=1)
         
         self._update_calendar()
         
-        self.button_frame = tk.Frame(self, bg="#2A2A4A")
-        self.button_frame.pack(fill="x", padx=5, pady=10)
+        self.button_frame = tk.Frame(self, bg=COLOR_BG_PANEL)
+        self.button_frame.pack(fill="x", padx=10, pady=(0, 15))
         
         self.clear_btn = tk.Button(
             self.button_frame,
             text="清除",
             command=self._clear_date,
-            bg="#666666",
-            fg="#FFFFFF",
+            bg=COLOR_BG_INPUT,
+            fg=COLOR_TEXT_PRIMARY,
             font=("Segoe UI", 9),
             relief="flat",
             padx=15,
@@ -101,12 +169,25 @@ class CalendarPopup(tk.Toplevel):
         )
         self.clear_btn.pack(side="left", padx=5)
         
+        self.today_btn = tk.Button(
+            self.button_frame,
+            text="今天",
+            command=self._select_today,
+            bg=COLOR_BLUE_PRIMARY,
+            fg="#ffffff",
+            font=("Segoe UI", 9),
+            relief="flat",
+            padx=15,
+            cursor="hand2"
+        )
+        self.today_btn.pack(side="left", padx=5)
+        
         self.cancel_btn = tk.Button(
             self.button_frame,
             text="取消",
             command=self.destroy,
-            bg="#666666",
-            fg="#FFFFFF",
+            bg=COLOR_BG_INPUT,
+            fg=COLOR_TEXT_PRIMARY,
             font=("Segoe UI", 9),
             relief="flat",
             padx=15,
@@ -116,7 +197,8 @@ class CalendarPopup(tk.Toplevel):
     
     def _update_calendar(self):
         for widget in self.days_frame.winfo_children():
-            if int(widget.grid_info()["row"]) > 0:
+            grid_info = widget.grid_info()
+            if int(grid_info["row"]) > 0:
                 widget.destroy()
         
         self.month_year_label.config(
@@ -128,34 +210,51 @@ class CalendarPopup(tk.Toplevel):
         current_row = 1
         current_col = first_day_weekday
         
+        today = datetime.now()
+        
         for day in range(1, num_days + 1):
             date = datetime(self.current_year, self.current_month, day)
-            is_today = (date.date() == datetime.now().date())
+            is_today = (date.date() == today.date())
             is_selected = (self.selected_date and date.date() == self.selected_date.date())
-            is_initial = (self.initial_date and date.date() == self.initial_date.date())
             
-            bg_color = "#1A1A2E"
-            fg_color = "#FFFFFF"
+            day_frame = tk.Frame(self.days_frame, bg=COLOR_BG_PANEL, width=36, height=36)
+            day_frame.grid(row=current_row, column=current_col, padx=2, pady=2)
+            day_frame.pack_propagate(False)
             
             if is_selected:
-                bg_color = "#3A5FCD"
+                day_frame.configure(bg=COLOR_BLUE_PRIMARY)
+                day_label = tk.Label(
+                    day_frame,
+                    text=str(day),
+                    bg=COLOR_BLUE_PRIMARY,
+                    fg="#ffffff",
+                    font=("Segoe UI", 9),
+                    cursor="hand2"
+                )
             elif is_today:
-                bg_color = "#FF5722"
-            elif is_initial:
-                bg_color = "#4CAF50"
+                day_frame.configure(bg=COLOR_RED_PRIMARY)
+                day_label = tk.Label(
+                    day_frame,
+                    text=str(day),
+                    bg=COLOR_RED_PRIMARY,
+                    fg="#ffffff",
+                    font=("Segoe UI", 9, "bold"),
+                    cursor="hand2"
+                )
+            else:
+                day_label = tk.Label(
+                    day_frame,
+                    text=str(day),
+                    bg=COLOR_BG_PANEL,
+                    fg=COLOR_TEXT_PRIMARY,
+                    font=("Segoe UI", 9),
+                    cursor="hand2"
+                )
             
-            btn = tk.Button(
-                self.days_frame,
-                text=str(day),
-                bg=bg_color,
-                fg=fg_color,
-                font=("Segoe UI", 9),
-                width=4,
-                relief="flat",
-                cursor="hand2",
-                command=lambda d=date: self._select_date(d)
-            )
-            btn.grid(row=current_row, column=current_col, padx=1, pady=1)
+            day_label.pack(expand=True, fill="both")
+            
+            day_label.bind("<Button-1>", lambda e, d=date: self._select_date(d))
+            day_frame.bind("<Button-1>", lambda e, d=date: self._select_date(d))
             
             current_col += 1
             if current_col > 6:
@@ -181,24 +280,30 @@ class CalendarPopup(tk.Toplevel):
         self.callback(date)
         self.destroy()
     
+    def _select_today(self):
+        today = datetime.now()
+        self.selected_date = today
+        self.callback(today)
+        self.destroy()
+    
     def _clear_date(self):
         self.callback(None)
         self.destroy()
 
 
-class TagWidget(tk.Frame):
+class TagPill(tk.Frame):
     def __init__(self, master, tag: str, on_remove: Optional[Callable] = None, **kwargs):
         super().__init__(master, **kwargs)
         self.tag = tag
         self.on_remove = on_remove
         
-        self.configure(bg="#3A5FCD", cursor="hand2")
+        self.configure(bg=COLOR_BLUE_PRIMARY)
         
         self.tag_label = tk.Label(
             self,
             text=tag,
-            bg="#3A5FCD",
-            fg="#FFFFFF",
+            bg=COLOR_BLUE_PRIMARY,
+            fg="#ffffff",
             font=("Segoe UI", 8),
             padx=6
         )
@@ -207,8 +312,8 @@ class TagWidget(tk.Frame):
         self.remove_btn = tk.Label(
             self,
             text="×",
-            bg="#3A5FCD",
-            fg="#FFFFFF",
+            bg=COLOR_BLUE_PRIMARY,
+            fg="#ffffff",
             font=("Segoe UI", 10, "bold"),
             cursor="hand2",
             padx=4
@@ -229,36 +334,46 @@ class TagInput(tk.Frame):
         super().__init__(master, **kwargs)
         self.on_change = on_change
         self.tags: List[str] = []
-        self.tag_widgets: List[TagWidget] = []
+        self.tag_widgets: List[TagPill] = []
         
-        self.configure(bg="#2A2A4A")
-        
-        self.tags_frame = tk.Frame(self, bg="#2A2A4A")
-        self.tags_frame.pack(fill="x", pady=5)
+        self.configure(bg=COLOR_BG_MAIN)
         
         self.entry_var = tk.StringVar()
         self.entry = tk.Entry(
             self,
             textvariable=self.entry_var,
-            bg="#1A1A2E",
-            fg="#FFFFFF",
-            insertbackground="#FFFFFF",
+            bg=COLOR_BG_INPUT,
+            fg=COLOR_TEXT_PRIMARY,
+            insertbackground=COLOR_TEXT_PRIMARY,
             font=("Segoe UI", 9),
             relief="flat",
             highlightthickness=1,
-            highlightbackground="#3A3A5A",
-            highlightcolor="#3A5FCD"
+            highlightbackground=COLOR_BORDER,
+            highlightcolor=COLOR_BLUE_PRIMARY
         )
-        self.entry.pack(fill="x")
+        self.entry.pack(fill="x", pady=(0, 8))
         self.entry.bind("<Return>", self._on_return)
         self.entry.bind("<BackSpace>", self._on_backspace)
+        self.entry.bind("<KeyRelease-comma>", self._on_comma)
+        
+        self.tags_container = tk.Frame(self, bg=COLOR_BG_MAIN)
+        self.tags_container.pack(fill="x")
     
     def _on_return(self, event):
-        tag = self.entry_var.get().strip()
-        if tag and tag not in self.tags:
-            self.add_tag(tag)
-        self.entry_var.set("")
+        self._add_current_tag()
         return "break"
+    
+    def _on_comma(self, event):
+        self._add_current_tag()
+        return "break"
+    
+    def _add_current_tag(self):
+        tag = self.entry_var.get().strip()
+        if tag:
+            tag = tag.rstrip(",")
+            if tag and tag not in self.tags:
+                self.add_tag(tag)
+        self.entry_var.set("")
     
     def _on_backspace(self, event):
         if not self.entry_var.get() and self.tags:
@@ -271,12 +386,12 @@ class TagInput(tk.Frame):
     def add_tag(self, tag: str):
         if tag and tag not in self.tags:
             self.tags.append(tag)
-            tag_widget = TagWidget(
-                self.tags_frame,
+            tag_widget = TagPill(
+                self.tags_container,
                 tag,
                 on_remove=self._on_tag_remove
             )
-            tag_widget.pack(side="left", padx=2, pady=2)
+            tag_widget.pack(side="left", padx=(0, 4), pady=2)
             self.tag_widgets.append(tag_widget)
             if self.on_change:
                 self.on_change(self.tags.copy())
@@ -305,109 +420,120 @@ class TagInput(tk.Frame):
         return self.tags.copy()
 
 
+class QuadrantCard(tk.Frame):
+    def __init__(self, master, quadrant: Quadrant, name: str, color: str, 
+                 on_select: Optional[Callable] = None, **kwargs):
+        super().__init__(master, **kwargs)
+        
+        self.quadrant = quadrant
+        self.color = color
+        self.on_select = on_select
+        self._is_selected = False
+        self._is_hovered = False
+        
+        self.configure(bg=color, cursor="hand2")
+        
+        self.name_label = tk.Label(
+            self,
+            text=name,
+            bg=color,
+            fg="#ffffff",
+            font=("Segoe UI", 10, "bold"),
+            cursor="hand2"
+        )
+        self.name_label.pack(expand=True, pady=15, padx=10)
+        
+        self.bind("<Enter>", self._on_enter)
+        self.bind("<Leave>", self._on_leave)
+        self.bind("<Button-1>", self._on_click)
+        self.name_label.bind("<Enter>", self._on_enter)
+        self.name_label.bind("<Leave>", self._on_leave)
+        self.name_label.bind("<Button-1>", self._on_click)
+    
+    def _on_enter(self, event):
+        self._is_hovered = True
+        self._update_appearance()
+    
+    def _on_leave(self, event):
+        self._is_hovered = False
+        self._update_appearance()
+    
+    def _on_click(self, event):
+        if self.on_select:
+            self.on_select(self.quadrant)
+    
+    def set_selected(self, selected: bool):
+        self._is_selected = selected
+        self._update_appearance()
+    
+    def _update_appearance(self):
+        if self._is_selected:
+            self.configure(
+                bg=self.color,
+                highlightbackground="#ffffff",
+                highlightthickness=2
+            )
+            self.name_label.configure(bg=self.color)
+        elif self._is_hovered:
+            self.configure(
+                bg=self.color,
+                highlightbackground=COLOR_TEXT_SECONDARY,
+                highlightthickness=1
+            )
+            self.name_label.configure(bg=self.color)
+        else:
+            self.configure(
+                bg=self.color,
+                highlightbackground=COLOR_BORDER,
+                highlightthickness=0
+            )
+            self.name_label.configure(bg=self.color)
+
+
 class QuadrantSelector(tk.Frame):
     def __init__(self, master, on_select: Optional[Callable] = None, **kwargs):
         super().__init__(master, **kwargs)
         self.on_select = on_select
         self.selected_quadrant: Optional[Quadrant] = None
-        self.buttons: Dict[Quadrant, tk.Button] = {}
+        self.cards: Dict[Quadrant, QuadrantCard] = {}
         
-        self.configure(bg="#2A2A4A")
+        self.configure(bg=COLOR_BG_MAIN)
         
         self._create_selector()
     
     def _create_selector(self):
         self.grid_columnconfigure(0, weight=1)
         self.grid_columnconfigure(1, weight=1)
+        self.grid_columnconfigure(2, weight=1)
+        self.grid_columnconfigure(3, weight=1)
         self.grid_rowconfigure(0, weight=1)
-        self.grid_rowconfigure(1, weight=1)
         
         quadrant_configs = [
-            (Quadrant.IMPORTANT, 0, 0, "重要\n不紧急", "#4CAF50"),
-            (Quadrant.CRITICAL, 0, 1, "紧急\n重要", "#FF5252"),
-            (Quadrant.NORMAL, 1, 0, "不紧急\n不重要", "#9E9E9E"),
-            (Quadrant.URGENT, 1, 1, "紧急\n不重要", "#FFC107"),
+            (Quadrant.CRITICAL, "重要且紧急", COLOR_RED_PRIMARY),
+            (Quadrant.IMPORTANT, "重要不紧急", COLOR_BLUE_PRIMARY),
+            (Quadrant.URGENT, "紧急不重要", COLOR_YELLOW),
+            (Quadrant.NORMAL, "不紧急不重要", COLOR_GRAY),
         ]
         
-        for quadrant, row, col, text, color in quadrant_configs:
-            btn = tk.Button(
+        for i, (quadrant, name, color) in enumerate(quadrant_configs):
+            card = QuadrantCard(
                 self,
-                text=text,
-                bg=color,
-                fg="#FFFFFF",
-                font=("Segoe UI", 9, "bold"),
-                relief="flat",
-                padx=20,
-                pady=15,
-                cursor="hand2",
-                command=lambda q=quadrant: self._on_quadrant_select(q)
+                quadrant=quadrant,
+                name=name,
+                color=color,
+                on_select=self._on_card_select
             )
-            btn.grid(row=row, column=col, padx=5, pady=5, sticky="nsew")
-            self.buttons[quadrant] = btn
-        
-        self.header_label = tk.Label(
-            self,
-            text="          紧急程度          ",
-            bg="#2A2A4A",
-            fg="#FFFFFF",
-            font=("Segoe UI", 8)
-        )
-        self.header_label.grid(row=0, column=0, columnspan=2, pady=(0, 5), sticky="s")
-        
-        self.urgent_label = tk.Label(
-            self,
-            text="紧急",
-            bg="#2A2A4A",
-            fg="#FFFFFF",
-            font=("Segoe UI", 8)
-        )
-        self.urgent_label.grid(row=0, column=1, columnspan=1, pady=(0, 5), sticky="se")
-        
-        self.not_urgent_label = tk.Label(
-            self,
-            text="不紧急",
-            bg="#2A2A4A",
-            fg="#FFFFFF",
-            font=("Segoe UI", 8)
-        )
-        self.not_urgent_label.grid(row=0, column=0, columnspan=1, pady=(0, 5), sticky="sw")
-        
-        self.important_label = tk.Label(
-            self,
-            text="重要",
-            bg="#2A2A4A",
-            fg="#FFFFFF",
-            font=("Segoe UI", 8)
-        )
-        self.important_label.grid(row=0, column=0, rowspan=1, padx=(0, 5), sticky="w")
-        
-        self.not_important_label = tk.Label(
-            self,
-            text="不重要",
-            bg="#2A2A4A",
-            fg="#FFFFFF",
-            font=("Segoe UI", 8)
-        )
-        self.not_important_label.grid(row=1, column=0, rowspan=1, padx=(0, 5), sticky="w")
+            card.grid(row=0, column=i, padx=4, pady=0, sticky="nsew")
+            self.cards[quadrant] = card
     
-    def _on_quadrant_select(self, quadrant: Quadrant):
+    def _on_card_select(self, quadrant: Quadrant):
         self.set_quadrant(quadrant)
     
     def set_quadrant(self, quadrant: Quadrant):
         self.selected_quadrant = quadrant
         
-        for q, btn in self.buttons.items():
-            if q == quadrant:
-                btn.configure(
-                    relief="solid",
-                    highlightthickness=3,
-                    highlightbackground="#FFFFFF"
-                )
-            else:
-                btn.configure(
-                    relief="flat",
-                    highlightthickness=0
-                )
+        for q, card in self.cards.items():
+            card.set_selected(q == quadrant)
         
         if self.on_select:
             self.on_select(quadrant)
@@ -461,21 +587,20 @@ class TreeView(tk.Frame):
         
         self._drag_source: Optional[TreeNode] = None
         self._drag_target: Optional[TreeNode] = None
-        self._drag_indicator_widget: Optional[tk.Frame] = None
         self._is_ctrl_drag: bool = False
         
         self._setup_ui()
         self._bind_events()
     
     def _setup_ui(self):
-        self.configure(bg="#1A1A2E")
+        self.configure(bg=COLOR_BG_MAIN)
         
         self.grid_rowconfigure(0, weight=1)
         self.grid_columnconfigure(0, weight=1)
         
         self.canvas = tk.Canvas(
             self,
-            bg="#1A1A2E",
+            bg=COLOR_BG_MAIN,
             highlightthickness=0
         )
         self.canvas.grid(row=0, column=0, sticky="nsew")
@@ -489,7 +614,7 @@ class TreeView(tk.Frame):
         
         self.canvas.configure(yscrollcommand=self.scrollbar.set)
         
-        self.inner_frame = tk.Frame(self.canvas, bg="#1A1A2E")
+        self.inner_frame = tk.Frame(self.canvas, bg=COLOR_BG_MAIN)
         self.canvas_window = self.canvas.create_window(
             (0, 0),
             window=self.inner_frame,
@@ -549,8 +674,6 @@ class TreeView(tk.Frame):
         for widget in self.inner_frame.winfo_children():
             widget.destroy()
         
-        self._y_offset = 0
-        
         for node in self.root_nodes:
             self._render_node(node)
         
@@ -559,7 +682,7 @@ class TreeView(tk.Frame):
     
     def _render_node(self, node: TreeNode):
         widget = self._create_node_widget(node)
-        widget.pack(fill="x", pady=(0, 1))
+        widget.pack(fill="x")
         node.widget = widget
         
         if node.is_expanded and node.children:
@@ -569,122 +692,147 @@ class TreeView(tk.Frame):
     def _create_node_widget(self, node: TreeNode) -> tk.Frame:
         task = node.task
         depth = node.depth
+        is_parent = task.has_children
         
-        widget = tk.Frame(self.inner_frame, bg="#2A2A4A")
+        widget = tk.Frame(self.inner_frame, bg=COLOR_BG_MAIN)
         widget._node = node
-        
-        padding_left = depth * 20 + 5
+        widget._is_hovered = False
+        widget._is_selected = False
         
         widget.grid_columnconfigure(1, weight=1)
         
-        expand_frame = tk.Frame(widget, bg="#2A2A4A", width=padding_left)
-        expand_frame.grid(row=0, column=0, sticky="w")
-        expand_frame.pack_propagate(False)
+        indent = depth * 20 + 10
         
-        if task.has_children:
+        left_frame = tk.Frame(widget, bg=COLOR_BG_MAIN, width=indent)
+        left_frame.grid(row=0, column=0, sticky="w")
+        left_frame.pack_propagate(False)
+        
+        if is_parent:
             expand_icon = "▼" if node.is_expanded else "▶"
             expand_btn = tk.Label(
-                expand_frame,
+                left_frame,
                 text=expand_icon,
-                bg="#2A2A4A",
-                fg="#888888",
+                bg=COLOR_BG_MAIN,
+                fg=COLOR_TEXT_SECONDARY,
                 font=("Segoe UI", 8),
                 cursor="hand2"
             )
-            expand_btn.pack(side="left", padx=(padding_left - 15, 0))
+            expand_btn.pack(side="left", padx=(indent - 18, 0))
             expand_btn.bind("<Button-1>", lambda e, n=node: self._toggle_expand(n))
         else:
-            spacer = tk.Frame(expand_frame, bg="#2A2A4A", width=padding_left - 15)
+            spacer = tk.Frame(left_frame, bg=COLOR_BG_MAIN, width=indent - 10)
             spacer.pack(side="left")
         
-        content_frame = tk.Frame(widget, bg="#2A2A4A")
-        content_frame.grid(row=0, column=1, sticky="ew", padx=(0, 5), pady=5)
+        content_frame = tk.Frame(widget, bg=COLOR_BG_MAIN)
+        content_frame.grid(row=0, column=1, sticky="ew", padx=(0, 10), pady=6)
         
         checkbox_var = tk.BooleanVar(value=task.is_completed)
         checkbox = tk.Checkbutton(
             content_frame,
             variable=checkbox_var,
-            bg="#2A2A4A",
-            activebackground="#2A2A4A",
-            selectcolor="#3A3A5A",
+            bg=COLOR_BG_MAIN,
+            activebackground=COLOR_BG_MAIN,
+            selectcolor=COLOR_BG_INPUT,
+            fg=COLOR_TEXT_PRIMARY,
             command=lambda: self._on_checkbox_change(node)
         )
-        checkbox.pack(side="left", padx=(0, 5))
+        checkbox.pack(side="left", padx=(0, 8))
         
-        title_frame = tk.Frame(content_frame, bg="#2A2A4A")
+        title_frame = tk.Frame(content_frame, bg=COLOR_BG_MAIN)
         title_frame.pack(side="left", fill="x", expand=True)
+        
+        font_weight = "bold" if is_parent else "normal"
+        text_color = COLOR_TEXT_SECONDARY if task.is_completed else COLOR_TEXT_PRIMARY
         
         title_text = task.title
         if task.is_completed:
-            title_text = f"✓ {title_text}"
+            title_text = task.title
         
         title_label = tk.Label(
             title_frame,
             text=title_text,
-            bg="#2A2A4A",
-            fg="#FFFFFF" if not task.is_completed else "#888888",
-            font=("Segoe UI", 9),
+            bg=COLOR_BG_MAIN,
+            fg=text_color,
+            font=("Segoe UI", 10, font_weight),
             anchor="w"
         )
         title_label.pack(fill="x")
         
-        if task.has_children:
-            progress = task.completion_progress
-            progress_bar = tk.Frame(title_frame, bg="#3A3A5A", height=3)
-            progress_bar.pack(fill="x", pady=(2, 0))
-            
-            progress_fill = tk.Frame(
-                progress_bar,
-                bg="#4CAF50",
-                height=3,
-                width=int(progress * 100)
-            )
-            progress_fill.pack(side="left")
-            
-            progress_label = tk.Label(
-                title_frame,
-                text=f"进度: {task.completion_percent}",
-                bg="#2A2A4A",
-                fg="#888888",
-                font=("Segoe UI", 7)
-            )
-            progress_label.pack(fill="x")
+        if task.is_completed:
+            title_label.configure(fg=COLOR_TEXT_SECONDARY)
+            font_config = title_label.cget("font")
+            title_label.configure(fg=COLOR_TEXT_SECONDARY)
         
-        meta_frame = tk.Frame(content_frame, bg="#2A2A4A")
+        if is_parent:
+            progress = task.completion_progress
+            if progress > 0:
+                progress_container = tk.Frame(title_frame, bg=COLOR_BG_INPUT, height=3)
+                progress_container.pack(fill="x", pady=(3, 0))
+                
+                progress_width = int(progress * 100)
+                progress_fill = tk.Frame(
+                    progress_container,
+                    bg=COLOR_BLUE_PRIMARY,
+                    height=3,
+                    width=progress_width
+                )
+                progress_fill.pack(side="left")
+                
+                progress_label = tk.Label(
+                    title_frame,
+                    text=f"{task.completion_percent}",
+                    bg=COLOR_BG_MAIN,
+                    fg=COLOR_TEXT_SECONDARY,
+                    font=("Segoe UI", 8)
+                )
+                progress_label.pack(fill="x")
+        
+        meta_frame = tk.Frame(content_frame, bg=COLOR_BG_MAIN)
         meta_frame.pack(side="right")
         
         quadrant_color = task.quadrant.color
-        quadrant_label = tk.Label(
+        quadrant_indicator = tk.Frame(
             meta_frame,
-            text="●",
-            bg="#2A2A4A",
-            fg=quadrant_color,
-            font=("Segoe UI", 8)
+            bg=quadrant_color,
+            width=8,
+            height=8
         )
-        quadrant_label.pack(side="left", padx=2)
-        
-        category_label = tk.Label(
-            meta_frame,
-            text=f"【{task.category.value}】",
-            bg="#2A2A4A",
-            fg="#66A3FF",
-            font=("Segoe UI", 7)
-        )
-        category_label.pack(side="left", padx=2)
+        quadrant_indicator.pack(side="left", padx=4)
         
         widgets_to_bind = [
             widget, content_frame, title_frame, title_label,
-            meta_frame, quadrant_label, category_label
+            meta_frame
         ]
         
         for w in widgets_to_bind:
             w.bind("<Button-1>", lambda e, n=node: self._on_node_click(n))
             w.bind("<Button-3>", lambda e, n=node: self._on_node_right_click(n, e))
-            w.bind("<B1-Motion>", lambda e, n=node: self._on_drag_start(n, e))
+            w.bind("<Enter>", lambda e, n=node: self._on_node_enter(n))
+            w.bind("<Leave>", lambda e, n=node: self._on_node_leave(n))
         
         widget.bind("<ButtonRelease-1>", self._on_drag_end)
         
         return widget
+    
+    def _on_node_enter(self, node: TreeNode):
+        if node.widget:
+            self._set_widget_bg(node.widget, COLOR_BG_HOVER)
+    
+    def _on_node_leave(self, node: TreeNode):
+        if node.widget and node != self.selected_node:
+            self._set_widget_bg(node.widget, COLOR_BG_MAIN)
+    
+    def _set_widget_bg(self, widget: tk.Frame, bg_color: str):
+        widget.configure(bg=bg_color)
+        for child in widget.winfo_children():
+            if hasattr(child, 'configure'):
+                try:
+                    child.configure(bg=bg_color)
+                    for subchild in child.winfo_children():
+                        if hasattr(subchild, 'configure'):
+                            subchild.configure(bg=bg_color)
+                except:
+                    pass
     
     def _toggle_expand(self, node: TreeNode):
         node.is_expanded = not node.is_expanded
@@ -720,18 +868,12 @@ class TreeView(tk.Frame):
     
     def _select_node(self, node: TreeNode):
         if self.selected_node and self.selected_node.widget:
-            self.selected_node.widget.configure(bg="#2A2A4A")
-            for child in self.selected_node.widget.winfo_children():
-                if hasattr(child, 'configure'):
-                    child.configure(bg="#2A2A4A")
+            self._set_widget_bg(self.selected_node.widget, COLOR_BG_MAIN)
         
         self.selected_node = node
         
         if node.widget:
-            node.widget.configure(bg="#3A5FCD")
-            for child in node.widget.winfo_children():
-                if hasattr(child, 'configure'):
-                    child.configure(bg="#3A5FCD")
+            self._set_widget_bg(node.widget, COLOR_BG_SELECTED)
         
         if self.on_select:
             self.on_select(node.task)
@@ -771,7 +913,7 @@ class TreeView(tk.Frame):
 class TimelineWidget(tk.Frame):
     def __init__(self, master, **kwargs):
         super().__init__(master, **kwargs)
-        self.configure(bg="#2A2A4A")
+        self.configure(bg=COLOR_BG_PANEL)
         
         self._setup_ui()
     
@@ -779,14 +921,14 @@ class TimelineWidget(tk.Frame):
         self.grid_columnconfigure(0, weight=1)
         self.grid_rowconfigure(1, weight=1)
         
-        self.header_frame = tk.Frame(self, bg="#3A3A5A", padx=10, pady=10)
+        self.header_frame = tk.Frame(self, bg=COLOR_BG_INPUT, padx=12, pady=10)
         self.header_frame.grid(row=0, column=0, sticky="ew")
         
         self.title_label = tk.Label(
             self.header_frame,
             text="今日时间轴",
-            bg="#3A3A5A",
-            fg="#FFFFFF",
+            bg=COLOR_BG_INPUT,
+            fg=COLOR_TEXT_PRIMARY,
             font=("Segoe UI", 11, "bold")
         )
         self.title_label.pack(side="left")
@@ -795,13 +937,13 @@ class TimelineWidget(tk.Frame):
         self.date_label = tk.Label(
             self.header_frame,
             text=today,
-            bg="#3A3A5A",
-            fg="#888888",
+            bg=COLOR_BG_INPUT,
+            fg=COLOR_TEXT_SECONDARY,
             font=("Segoe UI", 9)
         )
         self.date_label.pack(side="right")
         
-        self.content_frame = tk.Frame(self, bg="#2A2A4A")
+        self.content_frame = tk.Frame(self, bg=COLOR_BG_PANEL)
         self.content_frame.grid(row=1, column=0, sticky="nsew")
         
         self._show_empty_state()
@@ -810,14 +952,35 @@ class TimelineWidget(tk.Frame):
         for widget in self.content_frame.winfo_children():
             widget.destroy()
         
-        empty_label = tk.Label(
-            self.content_frame,
-            text="今日暂无时间记录",
-            bg="#2A2A4A",
-            fg="#888888",
+        empty_frame = tk.Frame(self.content_frame, bg=COLOR_BG_PANEL)
+        empty_frame.pack(expand=True)
+        
+        icon_label = tk.Label(
+            empty_frame,
+            text="⏱",
+            bg=COLOR_BG_PANEL,
+            fg=COLOR_TEXT_SECONDARY,
+            font=("Segoe UI", 36)
+        )
+        icon_label.pack(pady=(0, 10))
+        
+        hint_label = tk.Label(
+            empty_frame,
+            text="今天还没有专注记录",
+            bg=COLOR_BG_PANEL,
+            fg=COLOR_TEXT_SECONDARY,
             font=("Segoe UI", 10)
         )
-        empty_label.pack(expand=True)
+        hint_label.pack()
+        
+        sub_hint_label = tk.Label(
+            empty_frame,
+            text="点击任务开始计时吧",
+            bg=COLOR_BG_PANEL,
+            fg=COLOR_TEXT_SECONDARY,
+            font=("Segoe UI", 9)
+        )
+        sub_hint_label.pack(pady=(5, 0))
     
     def load_time_records(self, tasks: List[Task]):
         for widget in self.content_frame.winfo_children():
@@ -840,7 +1003,7 @@ class TimelineWidget(tk.Frame):
         
         canvas = tk.Canvas(
             self.content_frame,
-            bg="#2A2A4A",
+            bg=COLOR_BG_PANEL,
             highlightthickness=0
         )
         scrollbar = ttk.Scrollbar(
@@ -848,7 +1011,7 @@ class TimelineWidget(tk.Frame):
             orient="vertical",
             command=canvas.yview
         )
-        scrollable_frame = tk.Frame(canvas, bg="#2A2A4A")
+        scrollable_frame = tk.Frame(canvas, bg=COLOR_BG_PANEL)
         
         scrollable_frame.bind(
             "<Configure>",
@@ -868,15 +1031,15 @@ class TimelineWidget(tk.Frame):
             record = item["record"]
             total_seconds += record.duration
             
-            record_frame = tk.Frame(scrollable_frame, bg="#1A1A2E", padx=10, pady=10)
-            record_frame.pack(fill="x", pady=2, padx=5)
+            record_frame = tk.Frame(scrollable_frame, bg=COLOR_BG_MAIN, padx=12, pady=10)
+            record_frame.pack(fill="x", pady=1, padx=8)
             
             title_label = tk.Label(
                 record_frame,
                 text=task.title,
-                bg="#1A1A2E",
-                fg="#FFFFFF",
-                font=("Segoe UI", 9, "bold")
+                bg=COLOR_BG_MAIN,
+                fg=COLOR_TEXT_PRIMARY,
+                font=("Segoe UI", 10, "bold")
             )
             title_label.pack(anchor="w")
             
@@ -889,22 +1052,22 @@ class TimelineWidget(tk.Frame):
             time_label = tk.Label(
                 record_frame,
                 text=time_str,
-                bg="#1A1A2E",
-                fg="#888888",
-                font=("Segoe UI", 8)
+                bg=COLOR_BG_MAIN,
+                fg=COLOR_TEXT_SECONDARY,
+                font=("Segoe UI", 9)
             )
-            time_label.pack(anchor="w")
+            time_label.pack(anchor="w", pady=(3, 0))
             
             duration_label = tk.Label(
                 record_frame,
                 text=f"持续: {record.duration_str}",
-                bg="#1A1A2E",
-                fg="#4CAF50",
-                font=("Segoe UI", 8)
+                bg=COLOR_BG_MAIN,
+                fg=COLOR_BLUE_PRIMARY,
+                font=("Segoe UI", 9)
             )
-            duration_label.pack(anchor="w")
+            duration_label.pack(anchor="w", pady=(3, 0))
         
-        total_frame = tk.Frame(self, bg="#3A3A5A", padx=10, pady=10)
+        total_frame = tk.Frame(self, bg=COLOR_BG_INPUT, padx=12, pady=10)
         total_frame.grid(row=2, column=0, sticky="ew")
         
         hours = total_seconds // 3600
@@ -914,8 +1077,8 @@ class TimelineWidget(tk.Frame):
         total_label = tk.Label(
             total_frame,
             text=f"今日总计: {total_time_str}",
-            bg="#3A3A5A",
-            fg="#4CAF50",
+            bg=COLOR_BG_INPUT,
+            fg=COLOR_BLUE_PRIMARY,
             font=("Segoe UI", 10, "bold")
         )
         total_label.pack(side="right")
@@ -933,6 +1096,7 @@ class TaskManagerApp:
         self._calendar_popup: Optional[CalendarPopup] = None
         
         self._setup_window()
+        self._setup_styles()
         self._create_ui()
         self._restore_state()
         self._setup_callbacks()
@@ -944,17 +1108,53 @@ class TaskManagerApp:
     
     def _setup_window(self):
         self.root.title("高级任务管理器")
-        self.root.configure(bg="#1A1A2E")
+        self.root.configure(bg=COLOR_BG_MAIN)
         
         self.root.grid_columnconfigure(0, weight=1)
         self.root.grid_rowconfigure(0, weight=1)
     
+    def _setup_styles(self):
+        style = ttk.Style()
+        style.theme_use("clam")
+        
+        style.configure(
+            "Treeview",
+            background=COLOR_BG_MAIN,
+            foreground=COLOR_TEXT_PRIMARY,
+            fieldbackground=COLOR_BG_MAIN,
+            borderwidth=0
+        )
+        
+        style.configure(
+            "Treeview.Heading",
+            background=COLOR_BG_INPUT,
+            foreground=COLOR_TEXT_PRIMARY,
+            relief="flat"
+        )
+        
+        style.configure(
+            "Vertical.TScrollbar",
+            background=COLOR_BG_INPUT,
+            troughcolor=COLOR_BG_MAIN,
+            bordercolor=COLOR_BG_INPUT,
+            arrowcolor=COLOR_TEXT_SECONDARY,
+            width=12
+        )
+        
+        style.map(
+            "Vertical.TScrollbar",
+            background=[("active", COLOR_BORDER)]
+        )
+    
     def _restore_state(self):
         state = self.data_manager.app_state
         
-        self.root.geometry(
-            f"{state.window_width}x{state.window_height}+{state.window_x}+{state.window_y}"
-        )
+        try:
+            self.root.geometry(
+                f"{state.window_width}x{state.window_height}+{state.window_x}+{state.window_y}"
+            )
+        except:
+            pass
     
     def _save_state(self):
         state = self.data_manager.app_state
@@ -974,8 +1174,8 @@ class TaskManagerApp:
             pass
     
     def _create_ui(self):
-        self.main_frame = tk.Frame(self.root, bg="#1A1A2E")
-        self.main_frame.grid(row=0, column=0, sticky="nsew", padx=5, pady=5)
+        self.main_frame = tk.Frame(self.root, bg=COLOR_BG_MAIN, padx=10, pady=10)
+        self.main_frame.grid(row=0, column=0, sticky="nsew")
         
         self.main_frame.grid_columnconfigure(0, weight=3)
         self.main_frame.grid_columnconfigure(1, weight=4)
@@ -989,35 +1189,36 @@ class TaskManagerApp:
         self._refresh_tree_view()
     
     def _create_task_tree_panel(self):
-        self.tree_header = tk.Frame(self.main_frame, bg="#2A2A4A", padx=10, pady=10)
+        self.tree_header = tk.Frame(self.main_frame, bg=COLOR_BG_PANEL, padx=12, pady=10)
         self.tree_header.grid(row=0, column=0, sticky="ew", padx=(0, 5), pady=(0, 5))
         
         self.tree_title = tk.Label(
             self.tree_header,
             text="任务树",
-            bg="#2A2A4A",
-            fg="#FFFFFF",
+            bg=COLOR_BG_PANEL,
+            fg=COLOR_TEXT_PRIMARY,
             font=("Segoe UI", 11, "bold")
         )
         self.tree_title.pack(side="left")
         
-        self.toolbar_frame = tk.Frame(self.tree_header, bg="#2A2A4A")
+        self.toolbar_frame = tk.Frame(self.tree_header, bg=COLOR_BG_PANEL)
         self.toolbar_frame.pack(side="right")
         
         self.add_root_btn = tk.Button(
             self.toolbar_frame,
-            text="+ 新建",
+            text="➕ 新建",
             command=self._add_root_task,
-            bg="#3A5FCD",
-            fg="#FFFFFF",
+            bg=COLOR_BLUE_PRIMARY,
+            fg="#ffffff",
             font=("Segoe UI", 9),
             relief="flat",
-            padx=10,
+            padx=12,
+            pady=4,
             cursor="hand2"
         )
         self.add_root_btn.pack(side="left", padx=2)
         
-        self.tree_container = tk.Frame(self.main_frame, bg="#1A1A2E")
+        self.tree_container = tk.Frame(self.main_frame, bg=COLOR_BG_PANEL)
         self.tree_container.grid(row=1, column=0, sticky="nsew", padx=(0, 5))
         
         self.tree_view = TreeView(
@@ -1028,26 +1229,26 @@ class TaskManagerApp:
         self.tree_view.on_right_click = self._on_tree_right_click
     
     def _create_task_detail_panel(self):
-        self.detail_header = tk.Frame(self.main_frame, bg="#2A2A4A", padx=10, pady=10)
+        self.detail_header = tk.Frame(self.main_frame, bg=COLOR_BG_PANEL, padx=12, pady=10)
         self.detail_header.grid(row=0, column=1, sticky="ew", padx=(0, 5), pady=(0, 5))
         
         self.detail_title = tk.Label(
             self.detail_header,
             text="任务详情",
-            bg="#2A2A4A",
-            fg="#FFFFFF",
+            bg=COLOR_BG_PANEL,
+            fg=COLOR_TEXT_PRIMARY,
             font=("Segoe UI", 11, "bold")
         )
         self.detail_title.pack(side="left")
         
-        self.detail_container = tk.Frame(self.main_frame, bg="#2A2A4A")
+        self.detail_container = tk.Frame(self.main_frame, bg=COLOR_BG_PANEL)
         self.detail_container.grid(row=1, column=1, sticky="nsew", padx=(0, 5))
         
         self._create_detail_form()
         self._show_detail_empty_state()
     
     def _create_detail_form(self):
-        self.detail_form = tk.Frame(self.detail_container, bg="#2A2A4A", padx=20, pady=20)
+        self.detail_form = tk.Frame(self.detail_container, bg=COLOR_BG_MAIN, padx=16, pady=16)
         
         self.detail_form.grid_columnconfigure(1, weight=1)
         
@@ -1056,8 +1257,8 @@ class TaskManagerApp:
         self.title_label = tk.Label(
             self.detail_form,
             text="标题 *",
-            bg="#2A2A4A",
-            fg="#FFFFFF",
+            bg=COLOR_BG_MAIN,
+            fg=COLOR_TEXT_PRIMARY,
             font=("Segoe UI", 9)
         )
         self.title_label.grid(row=row, column=0, sticky="w", pady=(0, 5))
@@ -1066,14 +1267,14 @@ class TaskManagerApp:
         self.title_entry = tk.Entry(
             self.detail_form,
             textvariable=self.title_var,
-            bg="#1A1A2E",
-            fg="#FFFFFF",
-            insertbackground="#FFFFFF",
+            bg=COLOR_BG_INPUT,
+            fg=COLOR_TEXT_PRIMARY,
+            insertbackground=COLOR_TEXT_PRIMARY,
             font=("Segoe UI", 10),
             relief="flat",
             highlightthickness=1,
-            highlightbackground="#3A3A5A",
-            highlightcolor="#3A5FCD"
+            highlightbackground=COLOR_BORDER,
+            highlightcolor=COLOR_BLUE_PRIMARY
         )
         self.title_entry.grid(row=row, column=1, sticky="ew", pady=(0, 5))
         row += 1
@@ -1081,23 +1282,23 @@ class TaskManagerApp:
         self.desc_label = tk.Label(
             self.detail_form,
             text="描述",
-            bg="#2A2A4A",
-            fg="#FFFFFF",
+            bg=COLOR_BG_MAIN,
+            fg=COLOR_TEXT_PRIMARY,
             font=("Segoe UI", 9)
         )
         self.desc_label.grid(row=row, column=0, sticky="nw", pady=(15, 5))
         
         self.desc_text = tk.Text(
             self.detail_form,
-            bg="#1A1A2E",
-            fg="#FFFFFF",
-            insertbackground="#FFFFFF",
+            bg=COLOR_BG_INPUT,
+            fg=COLOR_TEXT_PRIMARY,
+            insertbackground=COLOR_TEXT_PRIMARY,
             font=("Segoe UI", 9),
             relief="flat",
             highlightthickness=1,
-            highlightbackground="#3A3A5A",
-            highlightcolor="#3A5FCD",
-            height=5,
+            highlightbackground=COLOR_BORDER,
+            highlightcolor=COLOR_BLUE_PRIMARY,
+            height=4,
             wrap="word"
         )
         self.desc_text.grid(row=row, column=1, sticky="ew", pady=(15, 5))
@@ -1106,8 +1307,8 @@ class TaskManagerApp:
         self.quadrant_label = tk.Label(
             self.detail_form,
             text="四象限",
-            bg="#2A2A4A",
-            fg="#FFFFFF",
+            bg=COLOR_BG_MAIN,
+            fg=COLOR_TEXT_PRIMARY,
             font=("Segoe UI", 9)
         )
         self.quadrant_label.grid(row=row, column=0, sticky="nw", pady=(15, 5))
@@ -1116,14 +1317,14 @@ class TaskManagerApp:
             self.detail_form,
             on_select=self._on_quadrant_change
         )
-        self.quadrant_selector.grid(row=row, column=1, sticky="w", pady=(15, 5))
+        self.quadrant_selector.grid(row=row, column=1, sticky="ew", pady=(15, 5))
         row += 1
         
         self.category_label = tk.Label(
             self.detail_form,
             text="分类",
-            bg="#2A2A4A",
-            fg="#FFFFFF",
+            bg=COLOR_BG_MAIN,
+            fg=COLOR_TEXT_PRIMARY,
             font=("Segoe UI", 9)
         )
         self.category_label.grid(row=row, column=0, sticky="w", pady=(15, 5))
@@ -1143,28 +1344,29 @@ class TaskManagerApp:
         self.due_date_label = tk.Label(
             self.detail_form,
             text="截止日期",
-            bg="#2A2A4A",
-            fg="#FFFFFF",
+            bg=COLOR_BG_MAIN,
+            fg=COLOR_TEXT_PRIMARY,
             font=("Segoe UI", 9)
         )
         self.due_date_label.grid(row=row, column=0, sticky="w", pady=(15, 5))
         
-        self.due_date_frame = tk.Frame(self.detail_form, bg="#2A2A4A")
+        self.due_date_frame = tk.Frame(self.detail_form, bg=COLOR_BG_MAIN)
         self.due_date_frame.grid(row=row, column=1, sticky="w", pady=(15, 5))
         
         self.due_date_var = tk.StringVar(value="未设置")
         self.due_date_entry = tk.Entry(
             self.due_date_frame,
             textvariable=self.due_date_var,
-            bg="#1A1A2E",
-            fg="#FFFFFF",
+            bg=COLOR_BG_INPUT,
+            fg=COLOR_TEXT_PRIMARY,
             font=("Segoe UI", 9),
             relief="flat",
             highlightthickness=1,
-            highlightbackground="#3A3A5A",
-            highlightcolor="#3A5FCD",
-            width=15,
-            state="readonly"
+            highlightbackground=COLOR_BORDER,
+            highlightcolor=COLOR_BLUE_PRIMARY,
+            width=12,
+            state="readonly",
+            readonlybackground=COLOR_BG_INPUT
         )
         self.due_date_entry.pack(side="left")
         
@@ -1172,21 +1374,22 @@ class TaskManagerApp:
             self.due_date_frame,
             text="📅",
             command=self._show_calendar,
-            bg="#3A5FCD",
-            fg="#FFFFFF",
+            bg=COLOR_BG_INPUT,
+            fg=COLOR_TEXT_PRIMARY,
             font=("Segoe UI", 9),
             relief="flat",
             padx=8,
+            pady=1,
             cursor="hand2"
         )
-        self.due_date_btn.pack(side="left", padx=(5, 0))
+        self.due_date_btn.pack(side="left", padx=(4, 0))
         row += 1
         
         self.tags_label = tk.Label(
             self.detail_form,
             text="标签",
-            bg="#2A2A4A",
-            fg="#FFFFFF",
+            bg=COLOR_BG_MAIN,
+            fg=COLOR_TEXT_PRIMARY,
             font=("Segoe UI", 9)
         )
         self.tags_label.grid(row=row, column=0, sticky="nw", pady=(15, 5))
@@ -1201,8 +1404,8 @@ class TaskManagerApp:
         self.status_label = tk.Label(
             self.detail_form,
             text="状态",
-            bg="#2A2A4A",
-            fg="#FFFFFF",
+            bg=COLOR_BG_MAIN,
+            fg=COLOR_TEXT_PRIMARY,
             font=("Segoe UI", 9)
         )
         self.status_label.grid(row=row, column=0, sticky="w", pady=(15, 5))
@@ -1211,39 +1414,31 @@ class TaskManagerApp:
         self.status_display = tk.Label(
             self.detail_form,
             textvariable=self.status_var,
-            bg="#2A2A4A",
-            fg="#FFFFFF",
+            bg=COLOR_BG_MAIN,
+            fg=COLOR_TEXT_PRIMARY,
             font=("Segoe UI", 9)
         )
         self.status_display.grid(row=row, column=1, sticky="w", pady=(15, 5))
         row += 1
         
-        self.button_frame = tk.Frame(self.detail_form, bg="#2A2A4A")
-        self.button_frame.grid(row=row, column=0, columnspan=2, sticky="ew", pady=(30, 0))
+        self.button_frame = tk.Frame(self.detail_form, bg=COLOR_BG_MAIN)
+        self.button_frame.grid(row=row, column=0, columnspan=2, sticky="ew", pady=(20, 0))
         
-        self.save_btn = tk.Button(
+        self.save_btn = ModernButton(
             self.button_frame,
             text="保存",
             command=self._save_task,
-            bg="#3A5FCD",
-            fg="#FFFFFF",
-            font=("Segoe UI", 9),
-            relief="flat",
-            padx=20,
-            cursor="hand2"
+            bg_color=COLOR_BLUE_PRIMARY,
+            hover_color=COLOR_BLUE_HOVER
         )
         self.save_btn.pack(side="left", padx=(0, 10))
         
-        self.delete_btn = tk.Button(
+        self.delete_btn = ModernButton(
             self.button_frame,
             text="删除",
             command=self._delete_task,
-            bg="#DC3545",
-            fg="#FFFFFF",
-            font=("Segoe UI", 9),
-            relief="flat",
-            padx=20,
-            cursor="hand2"
+            bg_color=COLOR_RED_PRIMARY,
+            hover_color=COLOR_RED_HOVER
         )
         self.delete_btn.pack(side="left")
     
@@ -1251,17 +1446,34 @@ class TaskManagerApp:
         self.detail_form.pack_forget()
         
         if not hasattr(self, 'detail_empty_state'):
-            self.detail_empty_state = tk.Frame(self.detail_container, bg="#2A2A4A")
+            self.detail_empty_state = tk.Frame(self.detail_container, bg=COLOR_BG_MAIN)
+            
+            icon_label = tk.Label(
+                self.detail_empty_state,
+                text="📋",
+                bg=COLOR_BG_MAIN,
+                fg=COLOR_TEXT_SECONDARY,
+                font=("Segoe UI", 48)
+            )
+            icon_label.pack(pady=(0, 15))
             
             empty_label = tk.Label(
                 self.detail_empty_state,
-                text="选择一个任务查看详情\n或点击左侧「新建」",
-                bg="#2A2A4A",
-                fg="#888888",
-                font=("Segoe UI", 11),
-                justify="center"
+                text="选择一个任务查看详情",
+                bg=COLOR_BG_MAIN,
+                fg=COLOR_TEXT_SECONDARY,
+                font=("Segoe UI", 11)
             )
-            empty_label.pack(expand=True)
+            empty_label.pack()
+            
+            sub_label = tk.Label(
+                self.detail_empty_state,
+                text="或点击左侧「新建」创建任务",
+                bg=COLOR_BG_MAIN,
+                fg=COLOR_TEXT_SECONDARY,
+                font=("Segoe UI", 9)
+            )
+            sub_label.pack(pady=(5, 0))
         
         self.detail_empty_state.pack(fill="both", expand=True)
     
@@ -1271,7 +1483,7 @@ class TaskManagerApp:
         self.detail_form.pack(fill="both", expand=True)
     
     def _create_timeline_panel(self):
-        self.timeline_container = tk.Frame(self.main_frame, bg="#2A2A4A")
+        self.timeline_container = tk.Frame(self.main_frame, bg=COLOR_BG_PANEL)
         self.timeline_container.grid(row=0, column=2, rowspan=2, sticky="nsew")
         
         self.timeline_widget = TimelineWidget(self.timeline_container)
@@ -1335,7 +1547,7 @@ class TaskManagerApp:
         if self._context_menu:
             self._context_menu.destroy()
         
-        self._context_menu = tk.Menu(self.root, tearoff=0, bg="#2A2A4A", fg="#FFFFFF")
+        self._context_menu = tk.Menu(self.root, tearoff=0, bg=COLOR_BG_INPUT, fg=COLOR_TEXT_PRIMARY)
         
         self._context_menu.add_command(
             label="新建同级任务",
