@@ -1,10 +1,10 @@
 {
   "window_width": 1200,
   "window_height": 700,
-  "window_x": 405,
-  "window_y": 188,
+  "window_x": 523,
+  "window_y": 210,
   "sash1_position": 0.3,
   "sash2_position": 0.7,
   "expanded_nodes": [],
-  "selected_task_id": 5
+  "selected_task_id": 4
 }

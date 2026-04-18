@@ -22,6 +22,18 @@ COLOR_RED_PRIMARY = "#c75450"
 COLOR_RED_HOVER = "#d16965"
 COLOR_YELLOW = "#cca700"
 COLOR_GRAY = "#6e6e6e"
+COLOR_GREEN = "#4a8f4a"
+COLOR_ORANGE = "#ce9178"
+COLOR_DRAG_INDICATOR = "#007acc"
+
+
+def get_category_color(category: Category) -> str:
+    colors = {
+        Category.WORK: COLOR_BLUE_PRIMARY,
+        Category.STUDY: COLOR_GREEN,
+        Category.LIFE: COLOR_ORANGE
+    }
+    return colors.get(category, COLOR_BLUE_PRIMARY)
 
 
 class ModernButton(tk.Frame):
@@ -292,17 +304,21 @@ class CalendarPopup(tk.Toplevel):
 
 
 class TagPill(tk.Frame):
-    def __init__(self, master, tag: str, on_remove: Optional[Callable] = None, **kwargs):
+    def __init__(self, master, tag: str, category: Category = Category.WORK, 
+                 on_remove: Optional[Callable] = None, **kwargs):
         super().__init__(master, **kwargs)
         self.tag = tag
+        self.category = category
         self.on_remove = on_remove
         
-        self.configure(bg=COLOR_BLUE_PRIMARY)
+        self.bg_color = get_category_color(category)
+        
+        self.configure(bg=self.bg_color)
         
         self.tag_label = tk.Label(
             self,
             text=tag,
-            bg=COLOR_BLUE_PRIMARY,
+            bg=self.bg_color,
             fg="#ffffff",
             font=("Segoe UI", 8),
             padx=6
@@ -312,7 +328,7 @@ class TagPill(tk.Frame):
         self.remove_btn = tk.Label(
             self,
             text="×",
-            bg=COLOR_BLUE_PRIMARY,
+            bg=self.bg_color,
             fg="#ffffff",
             font=("Segoe UI", 10, "bold"),
             cursor="hand2",
@@ -335,6 +351,7 @@ class TagInput(tk.Frame):
         self.on_change = on_change
         self.tags: List[str] = []
         self.tag_widgets: List[TagPill] = []
+        self._current_category: Category = Category.WORK
         
         self.configure(bg=COLOR_BG_MAIN)
         
@@ -355,9 +372,29 @@ class TagInput(tk.Frame):
         self.entry.bind("<Return>", self._on_return)
         self.entry.bind("<BackSpace>", self._on_backspace)
         self.entry.bind("<KeyRelease-comma>", self._on_comma)
+        self.entry.bind("<FocusIn>", self._on_focus_in)
+        self.entry.bind("<FocusOut>", self._on_focus_out)
+        
+        self._placeholder = "输入标签按回车添加..."
+        self._show_placeholder = True
+        self.entry.insert(0, self._placeholder)
+        self.entry.config(fg=COLOR_TEXT_SECONDARY)
         
         self.tags_container = tk.Frame(self, bg=COLOR_BG_MAIN)
         self.tags_container.pack(fill="x")
+    
+    def _on_focus_in(self, event):
+        if self._show_placeholder:
+            self.entry.delete(0, tk.END)
+            self.entry.config(fg=COLOR_TEXT_PRIMARY)
+            self._show_placeholder = False
+    
+    def _on_focus_out(self, event):
+        if not self.entry_var.get().strip():
+            self.entry.delete(0, tk.END)
+            self.entry.insert(0, self._placeholder)
+            self.entry.config(fg=COLOR_TEXT_SECONDARY)
+            self._show_placeholder = True
     
     def _on_return(self, event):
         self._add_current_tag()
@@ -374,6 +411,7 @@ class TagInput(tk.Frame):
             if tag and tag not in self.tags:
                 self.add_tag(tag)
         self.entry_var.set("")
+        self._show_placeholder = False
     
     def _on_backspace(self, event):
         if not self.entry_var.get() and self.tags:
@@ -383,12 +421,16 @@ class TagInput(tk.Frame):
     def _on_tag_remove(self, tag: str):
         self.remove_tag(tag)
     
+    def set_current_category(self, category: Category):
+        self._current_category = category
+    
     def add_tag(self, tag: str):
         if tag and tag not in self.tags:
             self.tags.append(tag)
             tag_widget = TagPill(
                 self.tags_container,
                 tag,
+                category=self._current_category,
                 on_remove=self._on_tag_remove
             )
             tag_widget.pack(side="left", padx=(0, 4), pady=2)
@@ -574,11 +616,13 @@ class TreeView(tk.Frame):
         master,
         on_select: Optional[Callable] = None,
         on_drag_complete: Optional[Callable] = None,
+        on_focus_start: Optional[Callable] = None,
         **kwargs
     ):
         super().__init__(master, **kwargs)
         self.on_select = on_select
         self.on_drag_complete = on_drag_complete
+        self.on_focus_start = on_focus_start
         
         self.nodes: Dict[int, TreeNode] = {}
         self.root_nodes: List[TreeNode] = []
@@ -588,6 +632,10 @@ class TreeView(tk.Frame):
         self._drag_source: Optional[TreeNode] = None
         self._drag_target: Optional[TreeNode] = None
         self._is_ctrl_drag: bool = False
+        self._drag_indicator: Optional[tk.Frame] = None
+        self._is_dragging: bool = False
+        self._drag_start_x: int = 0
+        self._drag_start_y: int = 0
         
         self._setup_ui()
         self._bind_events()
@@ -623,9 +671,26 @@ class TreeView(tk.Frame):
         
         self.inner_frame.bind("<Configure>", self._on_inner_configure)
         self.canvas.bind("<Configure>", self._on_canvas_configure)
+        
+        self._drag_indicator = tk.Frame(
+            self.inner_frame,
+            bg=COLOR_DRAG_INDICATOR,
+            height=2
+        )
     
     def _bind_events(self):
         self.canvas.bind_all("<MouseWheel>", self._on_mousewheel)
+        self.canvas.bind("<Motion>", self._on_mouse_motion)
+        self.canvas.bind("<ButtonRelease-1>", self._on_drag_end)
+        
+        self.inner_frame.bind("<Button-1>", self._on_background_click)
+    
+    def _on_background_click(self, event):
+        if self.selected_node and self.selected_node.widget:
+            self._set_widget_bg(self.selected_node.widget, COLOR_BG_MAIN)
+        self.selected_node = None
+        if self.on_select:
+            self.on_select(None)
     
     def _on_inner_configure(self, event):
         self.canvas.configure(scrollregion=self.canvas.bbox("all"))
@@ -635,6 +700,62 @@ class TreeView(tk.Frame):
     
     def _on_mousewheel(self, event):
         self.canvas.yview_scroll(int(-1*(event.delta/120)), "units")
+    
+    def _on_mouse_motion(self, event):
+        if not self._is_dragging or not self._drag_source:
+            return
+        
+        x = self.canvas.canvasx(event.x)
+        y = self.canvas.canvasy(event.y)
+        
+        target_node = self._get_node_at_position(y)
+        if target_node and target_node != self._drag_source:
+            self._drag_target = target_node
+            self._update_drag_indicator(target_node)
+    
+    def _get_node_at_position(self, y: int) -> Optional[TreeNode]:
+        all_nodes = self._get_flat_node_list()
+        for node in all_nodes:
+            if node.widget and node.widget.winfo_ismapped():
+                widget_y = node.widget.winfo_y()
+                widget_height = node.widget.winfo_height()
+                if widget_y <= y <= widget_y + widget_height:
+                    return node
+        return None
+    
+    def _get_flat_node_list(self) -> List[TreeNode]:
+        nodes = []
+        def traverse(node_list: List[TreeNode]):
+            for node in node_list:
+                nodes.append(node)
+                if node.is_expanded:
+                    traverse(node.children)
+        traverse(self.root_nodes)
+        return nodes
+    
+    def _update_drag_indicator(self, target_node: TreeNode):
+        if not target_node.widget:
+            return
+        
+        self._drag_indicator.pack_forget()
+        
+        for widget in self.inner_frame.winfo_children():
+            if hasattr(widget, 'configure') and widget != self._drag_indicator:
+                widget.configure(highlightbackground=COLOR_BG_MAIN, highlightthickness=0)
+        
+        target_widget = target_node.widget
+        
+        if self._is_ctrl_drag:
+            self._drag_indicator.configure(bg=COLOR_BLUE_PRIMARY)
+            target_widget.configure(highlightbackground=COLOR_BLUE_PRIMARY, highlightthickness=2)
+        else:
+            self._drag_indicator.configure(bg=COLOR_DRAG_INDICATOR)
+            self._drag_indicator.pack(
+                in_=target_widget.master,
+                before=target_widget,
+                fill="x",
+                pady=0
+            )
     
     def clear(self):
         for widget in self.inner_frame.winfo_children():
@@ -672,7 +793,8 @@ class TreeView(tk.Frame):
     
     def _render(self):
         for widget in self.inner_frame.winfo_children():
-            widget.destroy()
+            if widget != self._drag_indicator:
+                widget.destroy()
         
         for node in self.root_nodes:
             self._render_node(node)
@@ -724,7 +846,7 @@ class TreeView(tk.Frame):
             spacer.pack(side="left")
         
         content_frame = tk.Frame(widget, bg=COLOR_BG_MAIN)
-        content_frame.grid(row=0, column=1, sticky="ew", padx=(0, 10), pady=6)
+        content_frame.grid(row=0, column=1, sticky="ew", padx=(0, 5), pady=6)
         
         checkbox_var = tk.BooleanVar(value=task.is_completed)
         checkbox = tk.Checkbutton(
@@ -746,7 +868,7 @@ class TreeView(tk.Frame):
         
         title_text = task.title
         if task.is_completed:
-            title_text = task.title
+            title_text = f"✓ {task.title}"
         
         title_label = tk.Label(
             title_frame,
@@ -760,35 +882,43 @@ class TreeView(tk.Frame):
         
         if task.is_completed:
             title_label.configure(fg=COLOR_TEXT_SECONDARY)
-            font_config = title_label.cget("font")
-            title_label.configure(fg=COLOR_TEXT_SECONDARY)
         
         if is_parent:
             progress = task.completion_progress
-            if progress > 0:
-                progress_container = tk.Frame(title_frame, bg=COLOR_BG_INPUT, height=3)
-                progress_container.pack(fill="x", pady=(3, 0))
-                
-                progress_width = int(progress * 100)
-                progress_fill = tk.Frame(
-                    progress_container,
-                    bg=COLOR_BLUE_PRIMARY,
-                    height=3,
-                    width=progress_width
-                )
-                progress_fill.pack(side="left")
-                
-                progress_label = tk.Label(
-                    title_frame,
-                    text=f"{task.completion_percent}",
-                    bg=COLOR_BG_MAIN,
-                    fg=COLOR_TEXT_SECONDARY,
-                    font=("Segoe UI", 8)
-                )
-                progress_label.pack(fill="x")
+            progress_container = tk.Frame(title_frame, bg=COLOR_BG_INPUT, height=3)
+            progress_container.pack(fill="x", pady=(3, 0))
+            
+            progress_width = int(progress * 100)
+            progress_fill = tk.Frame(
+                progress_container,
+                bg=COLOR_BLUE_PRIMARY,
+                height=3,
+                width=progress_width
+            )
+            progress_fill.pack(side="left")
+            
+            progress_label = tk.Label(
+                title_frame,
+                text=f"{task.completion_percent}",
+                bg=COLOR_BG_MAIN,
+                fg=COLOR_TEXT_SECONDARY,
+                font=("Segoe UI", 8)
+            )
+            progress_label.pack(fill="x")
         
         meta_frame = tk.Frame(content_frame, bg=COLOR_BG_MAIN)
         meta_frame.pack(side="right")
+        
+        focus_btn = tk.Label(
+            meta_frame,
+            text="▶️",
+            bg=COLOR_BG_MAIN,
+            fg=COLOR_TEXT_PRIMARY,
+            font=("Segoe UI", 9),
+            cursor="hand2"
+        )
+        focus_btn.pack(side="left", padx=2)
+        focus_btn.bind("<Button-1>", lambda e, n=node: self._on_focus_click(node))
         
         quadrant_color = task.quadrant.color
         quadrant_indicator = tk.Frame(
@@ -801,18 +931,21 @@ class TreeView(tk.Frame):
         
         widgets_to_bind = [
             widget, content_frame, title_frame, title_label,
-            meta_frame
+            meta_frame, quadrant_indicator
         ]
         
         for w in widgets_to_bind:
-            w.bind("<Button-1>", lambda e, n=node: self._on_node_click(n))
+            w.bind("<Button-1>", lambda e, n=node: self._on_node_click(n, e))
             w.bind("<Button-3>", lambda e, n=node: self._on_node_right_click(n, e))
             w.bind("<Enter>", lambda e, n=node: self._on_node_enter(n))
             w.bind("<Leave>", lambda e, n=node: self._on_node_leave(n))
-        
-        widget.bind("<ButtonRelease-1>", self._on_drag_end)
+            w.bind("<B1-Motion>", lambda e, n=node: self._on_drag_start(n, e))
         
         return widget
+    
+    def _on_focus_click(self, node: TreeNode):
+        if self.on_focus_start:
+            self.on_focus_start(node.task)
     
     def _on_node_enter(self, node: TreeNode):
         if node.widget:
@@ -846,19 +979,17 @@ class TreeView(tk.Frame):
     
     def _on_checkbox_change(self, node: TreeNode):
         task = node.task
-        checkbox_var = tk.BooleanVar(value=not task.is_completed)
-        
-        if checkbox_var.get():
-            task.mark_complete()
-        else:
+        if task.is_completed:
             task.mark_incomplete()
+        else:
+            task.mark_complete()
         
         self._render()
         
         if self.on_select:
             self.on_select(task)
     
-    def _on_node_click(self, node: TreeNode):
+    def _on_node_click(self, node: TreeNode, event):
         self._select_node(node)
     
     def _on_node_right_click(self, node: TreeNode, event):
@@ -879,24 +1010,36 @@ class TreeView(tk.Frame):
             self.on_select(node.task)
     
     def _on_drag_start(self, node: TreeNode, event):
+        if self._drag_source and node.task.id == self._drag_source.task.id:
+            return
+        
         self._drag_source = node
         self._is_ctrl_drag = (event.state & 0x4) != 0
+        self._is_dragging = True
         
         self.canvas.config(cursor="hand2")
     
     def _on_drag_end(self, event):
-        if self._drag_source and self._drag_target:
-            if self.on_drag_complete:
-                self.on_drag_complete(
-                    self._drag_source.task,
-                    self._drag_target.task,
-                    self._is_ctrl_drag
-                )
+        if self._is_dragging and self._drag_source and self._drag_target:
+            if self._drag_source != self._drag_target:
+                if self.on_drag_complete:
+                    self.on_drag_complete(
+                        self._drag_source.task,
+                        self._drag_target.task,
+                        self._is_ctrl_drag
+                    )
         
         self._drag_source = None
         self._drag_target = None
         self._is_ctrl_drag = False
+        self._is_dragging = False
         self.canvas.config(cursor="")
+        
+        self._drag_indicator.pack_forget()
+        
+        for widget in self.inner_frame.winfo_children():
+            if hasattr(widget, 'configure'):
+                widget.configure(highlightthickness=0)
     
     def get_selected_task(self) -> Optional[Task]:
         if self.selected_node:
@@ -905,6 +1048,47 @@ class TreeView(tk.Frame):
     
     def get_expanded_node_ids(self) -> List[int]:
         return self.expanded_node_ids.copy()
+    
+    def get_all_nodes_flat(self) -> List[TreeNode]:
+        return self._get_flat_node_list()
+    
+    def select_next_node(self):
+        nodes = self._get_flat_node_list()
+        if not nodes:
+            return
+        
+        if self.selected_node:
+            try:
+                current_index = nodes.index(self.selected_node)
+                if current_index < len(nodes) - 1:
+                    self._select_node(nodes[current_index + 1])
+            except ValueError:
+                self._select_node(nodes[0])
+        else:
+            self._select_node(nodes[0])
+    
+    def select_prev_node(self):
+        nodes = self._get_flat_node_list()
+        if not nodes:
+            return
+        
+        if self.selected_node:
+            try:
+                current_index = nodes.index(self.selected_node)
+                if current_index > 0:
+                    self._select_node(nodes[current_index - 1])
+            except ValueError:
+                self._select_node(nodes[0])
+        else:
+            self._select_node(nodes[0])
+    
+    def expand_selected(self):
+        if self.selected_node and self.selected_node.task.has_children:
+            self._toggle_expand(self.selected_node)
+    
+    def collapse_selected(self):
+        if self.selected_node and self.selected_node.is_expanded:
+            self._toggle_expand(self.selected_node)
     
     def refresh(self):
         self._render()
@@ -1084,6 +1268,113 @@ class TimelineWidget(tk.Frame):
         total_label.pack(side="right")
 
 
+class FocusTimerBar(tk.Frame):
+    def __init__(self, master, task: Task, on_pause: Optional[Callable] = None, 
+                 on_stop: Optional[Callable] = None, **kwargs):
+        super().__init__(master, **kwargs)
+        
+        self.task = task
+        self.on_pause = on_pause
+        self.on_stop = on_stop
+        self._is_paused = False
+        self._start_time = datetime.now()
+        self._elapsed_seconds = 0
+        self._update_job: Optional[str] = None
+        
+        self.configure(bg=COLOR_BLUE_PRIMARY)
+        
+        self._create_ui()
+        self._start_timer()
+    
+    def _create_ui(self):
+        self.info_label = tk.Label(
+            self,
+            text=f"当前专注: {self.task.title}",
+            bg=COLOR_BLUE_PRIMARY,
+            fg="#ffffff",
+            font=("Segoe UI", 9)
+        )
+        self.info_label.pack(side="left", padx=10)
+        
+        self.time_label = tk.Label(
+            self,
+            text="00:00:00",
+            bg=COLOR_BLUE_PRIMARY,
+            fg="#ffffff",
+            font=("Segoe UI", 10, "bold")
+        )
+        self.time_label.pack(side="left", padx=10)
+        
+        self.pause_btn = tk.Label(
+            self,
+            text="⏸️ 暂停",
+            bg=COLOR_BLUE_PRIMARY,
+            fg="#ffffff",
+            font=("Segoe UI", 9),
+            cursor="hand2"
+        )
+        self.pause_btn.pack(side="left", padx=5)
+        self.pause_btn.bind("<Button-1>", self._on_pause_click)
+        
+        self.stop_btn = tk.Label(
+            self,
+            text="⏹️ 停止",
+            bg=COLOR_BLUE_PRIMARY,
+            fg="#ffffff",
+            font=("Segoe UI", 9),
+            cursor="hand2"
+        )
+        self.stop_btn.pack(side="left", padx=5)
+        self.stop_btn.bind("<Button-1>", self._on_stop_click)
+    
+    def _start_timer(self):
+        self._update_time()
+    
+    def _update_time(self):
+        if not self._is_paused:
+            self._elapsed_seconds += 1
+        
+        hours = self._elapsed_seconds // 3600
+        minutes = (self._elapsed_seconds % 3600) // 60
+        seconds = self._elapsed_seconds % 60
+        
+        self.time_label.config(
+            text=f"{hours:02d}:{minutes:02d}:{seconds:02d}"
+        )
+        
+        self._update_job = self.after(1000, self._update_time)
+    
+    def _on_pause_click(self, event):
+        self._is_paused = not self._is_paused
+        if self._is_paused:
+            self.pause_btn.config(text="▶️ 继续")
+        else:
+            self.pause_btn.config(text="⏸️ 暂停")
+        
+        if self.on_pause:
+            self.on_pause(self._is_paused)
+    
+    def _on_stop_click(self, event):
+        if self._update_job:
+            self.after_cancel(self._update_job)
+        
+        time_record = TimeRecord(
+            start_time=self._start_time,
+            end_time=datetime.now()
+        )
+        
+        if self.on_stop:
+            self.on_stop(time_record)
+        
+        self.destroy()
+    
+    def get_elapsed_seconds(self) -> int:
+        return self._elapsed_seconds
+    
+    def is_paused(self) -> bool:
+        return self._is_paused
+
+
 class TaskManagerApp:
     def __init__(self, root: tk.Tk):
         self.root = root
@@ -1094,6 +1385,8 @@ class TaskManagerApp:
         
         self._context_menu: Optional[tk.Menu] = None
         self._calendar_popup: Optional[CalendarPopup] = None
+        self._focus_timer_bar: Optional[FocusTimerBar] = None
+        self._current_focus_task: Optional[Task] = None
         
         self._setup_window()
         self._setup_styles()
@@ -1223,10 +1516,59 @@ class TaskManagerApp:
         
         self.tree_view = TreeView(
             self.tree_container,
-            on_select=self._on_task_select
+            on_select=self._on_task_select,
+            on_drag_complete=self._on_drag_complete,
+            on_focus_start=self._on_focus_start
         )
         self.tree_view.pack(fill="both", expand=True)
         self.tree_view.on_right_click = self._on_tree_right_click
+    
+    def _on_drag_complete(self, source_task: Task, target_task: Task, is_ctrl_drag: bool):
+        if source_task.id == target_task.id:
+            return
+        
+        source_descendants = source_task.get_all_descendants()
+        if any(d.id == target_task.id for d in source_descendants):
+            return
+        
+        if is_ctrl_drag:
+            self.data_manager.remove_task(source_task)
+            self.data_manager.add_task(source_task, target_task)
+        else:
+            if target_task.parent_id:
+                target_parent = self.data_manager.get_task(target_task.parent_id)
+                if target_parent:
+                    self.data_manager.move_task(source_task, target_parent, target_task.order)
+            else:
+                self.data_manager.move_task(source_task, None, target_task.order)
+        
+        self._refresh_tree_view()
+    
+    def _on_focus_start(self, task: Task):
+        if self._focus_timer_bar:
+            self._focus_timer_bar.destroy()
+        
+        self._current_focus_task = task
+        
+        self._focus_timer_bar = FocusTimerBar(
+            self.root,
+            task=task,
+            on_pause=self._on_focus_pause,
+            on_stop=self._on_focus_stop
+        )
+        self._focus_timer_bar.pack(fill="x", side="top")
+    
+    def _on_focus_pause(self, is_paused: bool):
+        pass
+    
+    def _on_focus_stop(self, time_record: TimeRecord):
+        if self._current_focus_task:
+            self._current_focus_task.add_time_record(time_record)
+            self.data_manager.save_immediately()
+            self._refresh_timeline()
+        
+        self._current_focus_task = None
+        self._focus_timer_bar = None
     
     def _create_task_detail_panel(self):
         self.detail_header = tk.Frame(self.main_frame, bg=COLOR_BG_PANEL, padx=12, pady=10)
@@ -1499,7 +1841,28 @@ class TaskManagerApp:
         self.root.bind("<F2>", lambda e: self._start_rename())
         self.root.bind("<Control-c>", lambda e: self._copy_task())
         self.root.bind("<Control-v>", lambda e: self._paste_task())
+        self.root.bind("<Control-Shift-v>", lambda e: self._paste_task_as_child())
+        self.root.bind("<Down>", lambda e: self._select_next_task())
+        self.root.bind("<Up>", lambda e: self._select_prev_task())
+        self.root.bind("<Right>", lambda e: self._expand_selected())
+        self.root.bind("<Left>", lambda e: self._collapse_selected())
         self.root.bind("<Control-s>", lambda e: self._save_immediately())
+    
+    def _select_next_task(self):
+        self.tree_view.select_next_node()
+        return "break"
+    
+    def _select_prev_task(self):
+        self.tree_view.select_prev_node()
+        return "break"
+    
+    def _expand_selected(self):
+        self.tree_view.expand_selected()
+        return "break"
+    
+    def _collapse_selected(self):
+        self.tree_view.collapse_selected()
+        return "break"
     
     def _refresh_tree_view(self):
         root_tasks = self.data_manager.get_root_tasks()
@@ -1523,14 +1886,21 @@ class TaskManagerApp:
         self._load_task_to_form(task)
         self._hide_detail_empty_state()
         
-        self.data_manager.update_app_state(selected_task_id=task.id)
+        if task:
+            self.tag_input.set_current_category(task.category)
+        
+        self.data_manager.update_app_state(selected_task_id=task.id if task else None)
     
     def _load_task_to_form(self, task: Task):
+        if not task:
+            return
+        
         self.title_var.set(task.title)
         self.desc_text.delete(1.0, tk.END)
         self.desc_text.insert(tk.END, task.description)
         self.quadrant_selector.set_quadrant(task.quadrant)
         self.category_var.set(task.category.value)
+        self.tag_input.set_current_category(task.category)
         self.tag_input.set_tags(task.tags)
         
         if task.due_date:
@@ -1574,6 +1944,10 @@ class TaskManagerApp:
         self._context_menu.add_command(
             label="粘贴",
             command=lambda: self._paste_task()
+        )
+        self._context_menu.add_command(
+            label="粘贴为子任务",
+            command=lambda: self._paste_task_as_child()
         )
         
         try:
@@ -1679,11 +2053,30 @@ class TaskManagerApp:
         new_task = self.copied_task.deep_copy()
         
         if self.selected_task:
-            parent = self.data_manager.get_task(self.selected_task.id)
+            parent = None
+            if self.selected_task.parent_id:
+                parent = self.data_manager.get_task(self.selected_task.parent_id)
             if parent:
                 self.data_manager.add_task(new_task, parent)
+            else:
+                self.data_manager.add_task(new_task)
         else:
             self.data_manager.add_task(new_task)
+        
+        self._refresh_tree_view()
+        self._on_task_select(new_task)
+    
+    def _paste_task_as_child(self):
+        if not self.copied_task:
+            messagebox.showwarning("提示", "没有可粘贴的任务！")
+            return
+        
+        if not self.selected_task:
+            messagebox.showwarning("提示", "请先选择一个父任务！")
+            return
+        
+        new_task = self.copied_task.deep_copy()
+        self.data_manager.add_task(new_task, self.selected_task)
         
         self._refresh_tree_view()
         self._on_task_select(new_task)
@@ -1726,7 +2119,9 @@ class TaskManagerApp:
     
     def _on_category_change(self, event):
         if self.selected_task:
-            self.selected_task.category = Category(self.category_var.get())
+            category = Category(self.category_var.get())
+            self.selected_task.category = category
+            self.tag_input.set_current_category(category)
     
     def _on_tags_change(self, tags: List[str]):
         if self.selected_task:
