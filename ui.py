@@ -3,7 +3,7 @@ from tkinter import ttk, messagebox
 from typing import Optional, List, Dict, Any, Callable
 from datetime import datetime, timedelta
 from calendar import monthrange
-from models import Task, TaskTree, Quadrant, Category, TimeRecord, AppState
+from models import Task, TaskTree, Quadrant, Category, TaskStatus, TimeRecord, AppState
 from data_manager import DataManager
 from copy import deepcopy
 
@@ -304,41 +304,49 @@ class CalendarPopup(tk.Toplevel):
 
 
 class TagPill(tk.Frame):
-    def __init__(self, master, tag: str, category: Category = Category.WORK, 
-                 on_remove: Optional[Callable] = None, **kwargs):
+    def __init__(self, master, tag: str, on_remove: Optional[Callable] = None, **kwargs):
         super().__init__(master, **kwargs)
         self.tag = tag
-        self.category = category
         self.on_remove = on_remove
         
-        self.bg_color = get_category_color(category)
+        self.bg_color = "#4a4a4a"
         
         self.configure(bg=self.bg_color)
         
+        inner_frame = tk.Frame(self, bg=self.bg_color)
+        inner_frame.pack(fill="both", expand=True, padx=8, pady=3)
+        
         self.tag_label = tk.Label(
-            self,
+            inner_frame,
             text=tag,
             bg=self.bg_color,
             fg="#ffffff",
-            font=("Segoe UI", 8),
-            padx=6
+            font=("Segoe UI", 9)
         )
         self.tag_label.pack(side="left")
         
         self.remove_btn = tk.Label(
-            self,
+            inner_frame,
             text="×",
             bg=self.bg_color,
-            fg="#ffffff",
+            fg="#cccccc",
             font=("Segoe UI", 10, "bold"),
-            cursor="hand2",
-            padx=4
+            cursor="hand2"
         )
-        self.remove_btn.pack(side="left")
+        self.remove_btn.pack(side="left", padx=(4, 0))
         
         self.remove_btn.bind("<Button-1>", self._on_remove)
         self.tag_label.bind("<Button-1>", self._on_remove)
         self.bind("<Button-1>", self._on_remove)
+        
+        self.remove_btn.bind("<Enter>", self._on_remove_enter)
+        self.remove_btn.bind("<Leave>", self._on_remove_leave)
+    
+    def _on_remove_enter(self, event):
+        self.remove_btn.configure(fg="#ffffff")
+    
+    def _on_remove_leave(self, event):
+        self.remove_btn.configure(fg="#cccccc")
     
     def _on_remove(self, event):
         if self.on_remove:
@@ -375,7 +383,7 @@ class TagInput(tk.Frame):
         self.entry.bind("<FocusIn>", self._on_focus_in)
         self.entry.bind("<FocusOut>", self._on_focus_out)
         
-        self._placeholder = "输入标签按回车添加..."
+        self._placeholder = "输入标签按回车添加"
         self._show_placeholder = True
         self.entry.insert(0, self._placeholder)
         self.entry.config(fg=COLOR_TEXT_SECONDARY)
@@ -430,10 +438,9 @@ class TagInput(tk.Frame):
             tag_widget = TagPill(
                 self.tags_container,
                 tag,
-                category=self._current_category,
                 on_remove=self._on_tag_remove
             )
-            tag_widget.pack(side="left", padx=(0, 4), pady=2)
+            tag_widget.pack(side="left", padx=(0, 6), pady=3)
             self.tag_widgets.append(tag_widget)
             if self.on_change:
                 self.on_change(self.tags.copy())
@@ -864,11 +871,22 @@ class TreeView(tk.Frame):
         title_frame.pack(side="left", fill="x", expand=True)
         
         font_weight = "bold" if is_parent else "normal"
-        text_color = COLOR_TEXT_SECONDARY if task.is_completed else COLOR_TEXT_PRIMARY
+        
+        is_completed = task.status == TaskStatus.COMPLETED
+        is_in_progress = task.status == TaskStatus.IN_PROGRESS
+        
+        if is_completed:
+            text_color = COLOR_TEXT_SECONDARY
+        elif is_in_progress:
+            text_color = COLOR_BLUE_PRIMARY
+        else:
+            text_color = COLOR_TEXT_PRIMARY
         
         title_text = task.title
-        if task.is_completed:
+        if is_completed:
             title_text = f"✓ {task.title}"
+        elif is_in_progress:
+            title_text = f"● {task.title}"
         
         title_label = tk.Label(
             title_frame,
@@ -880,7 +898,7 @@ class TreeView(tk.Frame):
         )
         title_label.pack(fill="x")
         
-        if task.is_completed:
+        if is_completed:
             title_label.configure(fg=COLOR_TEXT_SECONDARY)
         
         if is_parent:
@@ -1583,6 +1601,19 @@ class TaskManagerApp:
         )
         self.detail_title.pack(side="left")
         
+        self.detail_close_btn = tk.Label(
+            self.detail_header,
+            text="✕",
+            bg=COLOR_BG_PANEL,
+            fg="#cccccc",
+            font=("Segoe UI", 12, "bold"),
+            cursor="hand2"
+        )
+        self.detail_close_btn.pack(side="right")
+        self.detail_close_btn.bind("<Button-1>", self._close_detail_panel)
+        self.detail_close_btn.bind("<Enter>", lambda e: self.detail_close_btn.configure(fg="#ffffff"))
+        self.detail_close_btn.bind("<Leave>", lambda e: self.detail_close_btn.configure(fg="#cccccc"))
+        
         self.detail_container = tk.Frame(self.main_frame, bg=COLOR_BG_PANEL)
         self.detail_container.grid(row=1, column=1, sticky="nsew", padx=(0, 5))
         
@@ -1753,14 +1784,15 @@ class TaskManagerApp:
         self.status_label.grid(row=row, column=0, sticky="w", pady=(15, 5))
         
         self.status_var = tk.StringVar(value="未完成")
-        self.status_display = tk.Label(
+        self.status_combo = ttk.Combobox(
             self.detail_form,
             textvariable=self.status_var,
-            bg=COLOR_BG_MAIN,
-            fg=COLOR_TEXT_PRIMARY,
-            font=("Segoe UI", 9)
+            values=[s.value for s in TaskStatus],
+            state="readonly",
+            width=15
         )
-        self.status_display.grid(row=row, column=1, sticky="w", pady=(15, 5))
+        self.status_combo.grid(row=row, column=1, sticky="w", pady=(15, 5))
+        self.status_combo.bind("<<ComboboxSelected>>", self._on_status_change)
         row += 1
         
         self.button_frame = tk.Frame(self.detail_form, bg=COLOR_BG_MAIN)
@@ -1908,7 +1940,25 @@ class TaskManagerApp:
         else:
             self.due_date_var.set("未设置")
         
-        self.status_var.set("已完成" if task.is_completed else "未完成")
+        self.status_var.set(task.status.value)
+    
+    def _close_detail_panel(self, event=None):
+        self.selected_task = None
+        self._show_detail_empty_state()
+        self.tree_view.selected_node = None
+        self.data_manager.update_app_state(selected_task_id=None)
+    
+    def _on_status_change(self, event):
+        if not self.selected_task:
+            return
+        
+        status_value = self.status_var.get()
+        for status in TaskStatus:
+            if status.value == status_value:
+                self.selected_task.status = status
+                break
+        
+        self._refresh_tree_view()
     
     def _on_tree_right_click(self, task: Task, event):
         self._show_context_menu(task, event)

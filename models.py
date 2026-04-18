@@ -37,6 +37,21 @@ class Category(Enum):
     LIFE = "生活"
 
 
+class TaskStatus(Enum):
+    PENDING = "未完成"
+    IN_PROGRESS = "进行中"
+    COMPLETED = "已完成"
+    
+    @property
+    def color(self):
+        colors = {
+            TaskStatus.PENDING: "#858585",
+            TaskStatus.IN_PROGRESS: "#0e639c",
+            TaskStatus.COMPLETED: "#4a8f4a"
+        }
+        return colors[self]
+
+
 class TimeRecord:
     def __init__(
         self,
@@ -95,6 +110,7 @@ class Task:
         tags: Optional[List[str]] = None,
         due_date: Optional[datetime] = None,
         is_completed: bool = False,
+        status: Optional[TaskStatus] = None,
         created_at: Optional[datetime] = None,
         completed_at: Optional[datetime] = None,
         task_id: Optional[int] = None,
@@ -109,13 +125,39 @@ class Task:
         self.category = category
         self.tags = tags if tags else []
         self.due_date = due_date
-        self.is_completed = is_completed
+        if status:
+            self._status = status
+        else:
+            self._status = TaskStatus.COMPLETED if is_completed else TaskStatus.PENDING
         self.created_at = created_at if created_at else datetime.now()
         self.completed_at = completed_at
         self.parent_id = parent_id
         self.order = order
         self.time_records = time_records if time_records else []
         self._children: List['Task'] = []
+    
+    @property
+    def is_completed(self) -> bool:
+        return self._status == TaskStatus.COMPLETED
+    
+    @is_completed.setter
+    def is_completed(self, value: bool):
+        if value:
+            self._status = TaskStatus.COMPLETED
+        else:
+            self._status = TaskStatus.PENDING
+    
+    @property
+    def status(self) -> TaskStatus:
+        return self._status
+    
+    @status.setter
+    def status(self, value: TaskStatus):
+        self._status = value
+        if value == TaskStatus.COMPLETED:
+            self.completed_at = datetime.now()
+        else:
+            self.completed_at = None
     
     @property
     def children(self) -> List['Task']:
@@ -256,6 +298,7 @@ class Task:
             "tags": self.tags,
             "due_date": self.due_date.isoformat() if self.due_date else None,
             "is_completed": self.is_completed,
+            "status": self._status.value,
             "created_at": self.created_at.isoformat(),
             "completed_at": self.completed_at.isoformat() if self.completed_at else None,
             "parent_id": self.parent_id,
@@ -268,6 +311,13 @@ class Task:
     
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> 'Task':
+        status = None
+        if data.get("status"):
+            for s in TaskStatus:
+                if s.value == data["status"]:
+                    status = s
+                    break
+        
         task = cls(
             title=data["title"],
             description=data.get("description", ""),
@@ -276,6 +326,7 @@ class Task:
             tags=data.get("tags", []),
             due_date=datetime.fromisoformat(data["due_date"]) if data.get("due_date") else None,
             is_completed=data.get("is_completed", False),
+            status=status,
             created_at=datetime.fromisoformat(data["created_at"]) if data.get("created_at") else None,
             completed_at=datetime.fromisoformat(data["completed_at"]) if data.get("completed_at") else None,
             task_id=data.get("id"),
